@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#123f41">
+  <title>Sail Charts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="./" aria-label="Sail Charts home"><span class="brand-mark">◭</span><span>Sail<span class="brand-light">Charts</span></span></a>
+    <div class="workspace-label">WORKSPACE</div>
+    <nav aria-label="Main navigation">
+      <button class="nav-item active" id="planner-nav"><span class="nav-icon">⌁</span> Route planner <span class="nav-arrow">↗</span></button>
+      <button class="nav-item" id="saved-nav"><span class="nav-icon">▱</span> Saved voyages <span id="saved-count" class="count">0</span></button>
+      <button class="nav-item" id="guide-nav"><span class="nav-icon">⊙</span> About</button>
+    </nav>
+  </aside>
+  <main>
+    <header class="topbar"><div><span class="breadcrumb">Workspace</span><span class="slash">/</span><span>Route planner</span></div></header>
+    <section class="page-heading"><div></div><button id="guide-top" class="button secondary"><span>⊙</span> Planning guide <span>↗</span></button></section>
+    <div class="planner-layout">
+      <section class="plan-panel" aria-labelledby="plan-title">
+        <div class="panel-heading"><div class="section-icon">⌁</div><div><h2 id="plan-title">Plan your voyage</h2></div></div>
+        <form id="route-form">
+          <div class="route-fields">
+            <div class="route-track"><span class="origin-dot"></span><span class="track-line"></span><span class="destination-dot"></span></div>
+            <div class="fields"><label for="origin">DEPARTING FROM</label><div class="combo"><input id="origin" name="origin" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="origin-list" autocomplete="off" spellcheck="false" placeholder="Search a coastal city"><ul id="origin-list" class="combo-list" role="listbox" aria-label="Suggested cities" hidden></ul></div><div class="swap-row"><button id="swap" type="button" aria-label="Swap departure and destination">⇅</button></div><label for="destination">SAILING TO</label><div class="combo"><input id="destination" name="destination" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="destination-list" autocomplete="off" spellcheck="false" placeholder="Search a coastal city"><ul id="destination-list" class="combo-list" role="listbox" aria-label="Suggested cities" hidden></ul></div></div>
+          </div>
+          <div class="divider"></div>
+          <div class="input-heading"><h3>Time and speed</h3></div>
+          <div class="speed-row"><label for="speed">Cruising speed <span class="info" title="Your average speed through the water. Estimates exclude wind, currents and weather.">ⓘ</span></label><div><input id="speed" name="speed" type="number" min="2" max="15" step="0.5" value="6" required><span>knots</span></div></div>
+          <label class="range-label" for="hours">Max sailing per day <strong><output id="hours-value">8</output> hrs</strong></label>
+          <input id="hours" name="hours" type="range" min="4" max="12" value="8" step="1">
+          <div class="range-endpoints"><span>4 hrs</span><span>12 hrs</span></div>
+          <div class="rest-card"><span class="rest-icon">☾</span><div><strong>Included Break Periods</strong><p>Coastal stops are prioritized to keep sailing days manageable.</p></div><span class="check-badge">✓</span></div>
+          <p class="form-error" id="form-error" role="alert" hidden></p>
+          <button class="button primary" type="submit"><span>Chart my course</span><span>↗</span></button>
+        </form>
+      </section>
+      <section class="map-panel" aria-label="Voyage map">
+        <div id="map" role="region" aria-label="Interactive map showing your sailing route"></div>
+        <div id="map-error" class="map-error" role="alert" hidden>Map could not load. Check your internet connection. Your itinerary below is still available.</div>
+        <div class="map-summary"><div class="map-route-icon">⚑</div><div><strong id="map-route"></strong><span id="map-description"></span></div><span class="route-badge" id="route-badge">COASTAL ROUTE</span></div>
+        <div class="map-legend"><span><i class="legend-line"></i> Sailing route</span><span><i class="legend-dot"></i> Rest stop</span><span class="map-note">Illustrative route · not for navigation</span></div>
+      </section>
+    </div>
+    <section id="voyage-section" class="voyage-section" aria-labelledby="voyage-title">
+      <div class="voyage-heading"><div><h2 id="voyage-title">Your voyage itinerary</h2></div><button id="save" class="button secondary"><span>▱</span> Save voyage</button></div>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><span class="stat-icon">⌁</span><div><span class="stat-label">TOTAL DISTANCE</span><strong id="total-distance"></strong><small>nautical miles</small></div></div>
+        <div class="stat"><span class="stat-icon">◷</span><div><span class="stat-label">TIME UNDER SAIL</span><strong id="total-time"></strong><small id="speed-summary"></small></div></div>
+        <div class="stat"><span class="stat-icon">⚑</span><div><span class="stat-label">COASTAL STOPS</span><strong id="total-stops"></strong></div></div>
+        <div class="stat"><span class="stat-icon">☀</span><div><span class="stat-label">SAILING DAYS</span><strong id="total-days"></strong><small id="hours-summary"></small></div></div>
+      </div>
+      <div id="route-warning" class="route-warning" role="alert" hidden></div>
+      <div class="itinerary-heading"><h3>Ports along the way</h3></div>
+      <div id="itinerary" class="itinerary"></div>
+    </section>
+    <footer class="page-footer"><span>Planning estimates only. Always check charts, weather & harbor access.</span></footer>
+  </main>
+  <dialog id="guide-dialog"><div class="dialog-heading"><h2>Sail Charts</h2><button class="close-dialog" aria-label="Close guide">×</button></div><p>Sail Charts offers illustrative routes between major coastal cities around the world, plus a detailed chain of harbors from Galicia and Portugal through Gibraltar and along the Spanish, French and Italian coast to Salerno.</p><h3>How itineraries are planned</h3><p>Distances follow a curated network of offshore waypoints, measured in nautical miles. Sailing time is distance divided by your chosen cruising speed. Routes favor hopping between harbors over long open-water stretches, and legs are grouped into days, choosing the furthest available coastal stop within your daily limit.</p><h3>Leave room for the unexpected</h3><p>Estimates exclude weather, currents, harbor approaches and rest time. A sailing day includes an overnight harbor stop; total elapsed travel time will be longer. If no harbor is within your daily limit, such as on an ocean crossing, the chosen itinerary warns you and counts the days at sea instead of promising a safe day.</p><div class="guide-warning"><strong>This is not a definitive navigation tool</strong><p>Routes are illustrative, not verified for depth, hazards or access. Consult official nautical charts, current forecasts and local harbor authorities. Never use this app for real-time navigation. This is for planning purposes.</p></div></dialog>
+  <dialog id="saved-dialog"><div class="dialog-heading"><h2>Saved voyages</h2><button class="close-dialog" aria-label="Close saved voyages">×</button></div><p class="subtle">Saved on this device.</p><div id="saved-list"></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

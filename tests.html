@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sail Charts route tests</title></head>
+<body><h1>Route-planning tests</h1><pre id="results"></pre><script type="module">
+import { ports, coastline, planVoyage, nauticalMiles } from './routes.js';
+const results = [];
+function test(name, run) {
+  try { run(); results.push(`PASS ${name}`); }
+  catch (error) { results.push(`FAIL ${name}: ${error.message}`); }
+}
+function assert(condition, message) { if (!condition) throw new Error(message); }
+function throws(run) { let threw = false; try { run(); } catch { threw = true; } assert(threw, 'Expected validation error'); }
+test('Port ids are unique', () => assert(new Set(ports.map((port) => port.id)).size === ports.length, 'Duplicate port id'));
+test('Nautical-mile conversion on the equator', () => assert(Math.abs(nauticalMiles([0, 0], [0, 1]) - 60.04) < 0.1, 'Incorrect units'));
+test('Long routes include overnight stops and preserve total distance and time', () => {
+  const route = planVoyage('barcelona', 'nice', 6, 8);
+  assert(route.legs.length > 1, 'No rest stops');
+  assert(Math.abs(route.legs.reduce((sum, leg) => sum + leg.distance, 0) - route.distance) < 1e-8, 'Lost distance');
+  assert(Math.abs(route.hours - route.distance / 6) < 1e-8, 'Incorrect time');
+  assert(route.legs.at(-1).to.id === 'nice', 'Wrong arrival');
+  route.legs.forEach((leg, index) => {
+    assert(leg.hours <= 8 || leg.exceedsLimit, 'Unflagged over-limit leg');
+    if (index) assert(route.legs[index - 1].to.id === leg.from.id, 'Disconnected itinerary');
+  });
+});
+test('Reverse routes have identical distances and reversed offshore paths', () => {
+  const forward = planVoyage('barcelona', 'genoa', 6, 8);
+  const reverse = planVoyage('genoa', 'barcelona', 6, 8);
+  assert(Math.abs(forward.distance - reverse.distance) < 1e-8, 'Asymmetric distance');
+  assert(JSON.stringify(forward.path) === JSON.stringify([...reverse.path].reverse()), 'Incorrect reverse path');
+});
+test('Short trips need no unnecessary overnight stops', () => {
+  const route = planVoyage('nice', 'monaco', 6, 8);
+  assert(route.legs.length === 1 && !route.legs[0].exceedsLimit, 'Unexpected stop');
+});
+test('Unavoidable long legs are warned about, not hidden', () => {
+  const route = planVoyage('collioure', 'port-leucate', 2, 4);
+  assert(route.legs.length === 1 && route.legs[0].exceedsLimit, 'Missing warning');
+  assert(route.legs[0].hours > 4, 'Test does not exceed actual threshold');
+});
+test('Lower daily limits cannot reduce the number of sailing days', () => {
+  const relaxed = planVoyage('barcelona', 'genoa', 6, 12);
+  const shorter = planVoyage('barcelona', 'genoa', 6, 4);
+  assert(shorter.legs.length >= relaxed.legs.length, 'Rest logic inverted');
+});
+test('Default voyage offers overnight stops without exceeding the daily limit', () => {
+  const route = planVoyage('barcelona', 'marseille', 6, 8);
+  assert(route.legs.length > 1, 'Missing rest stops');
+  assert(route.legs.every((leg) => leg.hours <= 8 && !leg.exceedsLimit), 'Default route exceeds daily limit');
+});
+test('Every neighboring coastline port is reachable within a default 8-hour day at 6 knots', () => {
+  const tooLong = coastline.slice(1).map((port, i) => planVoyage(coastline[i].id, port.id, 6, 8).legs[0])
+    .filter((leg) => leg.exceedsLimit).map((leg) => `${leg.from.name}→${leg.to.name} ${leg.hours.toFixed(1)}h`);
+  assert(!tooLong.length, tooLong.join(', '));
+});
+test('Speed changes time, not route distance', () => {
+  const slow = planVoyage('barcelona', 'marseille', 3, 8);
+  const fast = planVoyage('barcelona', 'marseille', 6, 8);
+  assert(slow.distance === fast.distance && Math.abs(slow.hours - fast.hours * 2) < 1e-8, 'Incorrect speed scaling');
+});
+test('Invalid cities, identical endpoints, and invalid numeric inputs are rejected', () => {
+  throws(() => planVoyage('unknown', 'nice', 6, 8));
+  throws(() => planVoyage('nice', 'nice', 6, 8));
+  for (const speed of [0, 16, NaN, Infinity]) throws(() => planVoyage('nice', 'monaco', speed, 8));
+  for (const limit of [0, 13, NaN, Infinity]) throws(() => planVoyage('nice', 'monaco', 6, limit));
+});
+test('Every city is reachable with a continuous itinerary and correct limit flags', () => {
+  const origins = ['barcelona', 'sydney', 'new-york', 'reykjavik'].map((id) => ports.find((port) => port.id === id));
+  for (const origin of origins) for (const destination of ports) {
+    if (origin === destination) continue;
+    const route = planVoyage(origin.id, destination.id, 6, 8);
+    assert(route.legs[0].from === origin && route.legs.at(-1).to === destination, 'Incorrect endpoints');
+    assert(route.distance > 0 && Number.isFinite(route.hours), 'Invalid estimate');
+    route.legs.forEach((leg) => assert(leg.exceedsLimit === (leg.hours > 8), 'Incorrect threshold warning'));
+    route.legs.forEach((leg, index) => index && assert(route.legs[index - 1].to === leg.from, 'Disconnected itinerary'));
+    assert(route.stopPoints.length === route.legs.length + 1, 'Missing map positions for stops');
+  }
+});
+test('Ocean crossings are flagged and counted as several days at sea', () => {
+  const route = planVoyage('mindelo', 'bridgetown', 6, 8);
+  assert(route.legs.length === 1 && route.legs[0].exceedsLimit, 'Crossing not flagged');
+  assert(route.legs[0].days === Math.ceil(route.legs[0].hours / 24) && route.days === route.legs[0].days, 'Incorrect days at sea');
+});
+test('Routes across the antimeridian are drawn the short way', () => {
+  const route = planVoyage('tokyo', 'honolulu', 6, 8);
+  assert(route.path.slice(1).every((point, i) => Math.abs(point[1] - route.path[i][1]) < 180), 'Path jumps across the map');
+  assert(route.distance < 4500, `Unexpectedly long crossing: ${Math.round(route.distance)} nm`);
+});
+document.getElementById('results').textContent = results.join('\n');
+document.title = `${results.filter((result) => result.startsWith('PASS')).length}/${results.length} passing — Sail Charts`;
+</script></body>
+</html>
