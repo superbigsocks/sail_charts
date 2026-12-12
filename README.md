@@ -15,4 +15,4 @@ A lightweight voyage planner between major coastal cities around the world, with
 
 Routes use a curated network of illustrative offshore waypoints and sea lanes (including the Suez, Panama and Kiel canals). Time estimates exclude weather, currents, approaches and rest time; sailing days are not an elapsed-time forecast. Ports are not guaranteed to offer overnight berths or suitable shelter. This is **not a navigation tool**: check official charts, forecasts, hazards and harbor access before sailing.
 
-Leaflet, OpenStreetMap tiles and Google Fonts require internet access. Map-loading failures are surfaced while the itinerary remains usable. The app sends viewport tile requests to OpenStreetMap but does not transmit saved voyages. Follow the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/) when deploying; use a suitable tile provider for high-traffic production use.
+Leaflet, OpenStreetMap tiles and Google Fonts require internet access. Map-loading failures are surfaced while the itinerary remains usable. The app sends viewport tile requests to OpenStreetMap but does not transmit saved voyages.
